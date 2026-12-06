@@ -115,6 +115,11 @@ function toPublicInstitution(inst: LocalInstitution): InstitutionPublic {
     eiin: inst.eiin,
     mobile: inst.mobile,
     logoDataUrl: inst.logoDataUrl,
+    motto: inst.motto,
+    email: inst.email,
+    website: inst.website,
+    academicSession: inst.academicSession,
+    principalSignatureDataUrl: inst.principalSignatureDataUrl,
     lateCutoffTime: inst.lateCutoffTime,
     voiceEnabled: inst.voiceEnabled,
     createdAt: inst.createdAt,
@@ -498,6 +503,16 @@ export async function handleLocalApi<T>(url: string, options: RequestInit = {}):
     if (typeof body.voiceEnabled === 'boolean') inst.voiceEnabled = body.voiceEnabled;
     if (body.logoDataUrl === null) inst.logoDataUrl = undefined;
     else if (typeof body.logoDataUrl === 'string') inst.logoDataUrl = body.logoDataUrl;
+    if (typeof body.motto === 'string') inst.motto = body.motto.trim() || undefined;
+    if (typeof body.email === 'string') inst.email = body.email.trim() || undefined;
+    if (typeof body.website === 'string') inst.website = body.website.trim() || undefined;
+    if (typeof body.academicSession === 'string') {
+      inst.academicSession = body.academicSession.trim() || undefined;
+    }
+    if (body.principalSignatureDataUrl === null) inst.principalSignatureDataUrl = undefined;
+    else if (typeof body.principalSignatureDataUrl === 'string') {
+      inst.principalSignatureDataUrl = body.principalSignatureDataUrl;
+    }
     saveDb(db);
     return { institution: toPublicInstitution(inst) } as T;
   }
@@ -533,6 +548,13 @@ export async function handleLocalApi<T>(url: string, options: RequestInit = {}):
         institutionId: inst.id,
         studentCode: Number(s.studentCode) > 0 ? Number(s.studentCode) : fallbackCode++,
         name: s.name.trim(),
+        ...(typeof s.fatherName === 'string' && s.fatherName.trim()
+          ? { fatherName: s.fatherName.trim() }
+          : {}),
+        ...(typeof s.dob === 'string' && s.dob.trim() ? { dob: s.dob.trim() } : {}),
+        ...(typeof s.session === 'string' && s.session.trim()
+          ? { session: s.session.trim() }
+          : {}),
         className:
           typeof s.className === 'string' ? s.className : INSTITUTION_TYPES[inst.type].classes[0],
         section: typeof s.section === 'string' ? s.section : 'সাধারণ',
@@ -602,6 +624,13 @@ export async function handleLocalApi<T>(url: string, options: RequestInit = {}):
       institutionId: inst.id,
       studentCode: maxCode + 1,
       name,
+      ...(typeof body.fatherName === 'string' && body.fatherName.trim()
+        ? { fatherName: body.fatherName.trim() }
+        : {}),
+      ...(typeof body.dob === 'string' && body.dob.trim() ? { dob: body.dob.trim() } : {}),
+      ...(typeof body.session === 'string' && body.session.trim()
+        ? { session: body.session.trim() }
+        : {}),
       className,
       section: section || getSectionsForClass(inst.type, className)[0] || 'সাধারণ',
       roll,
@@ -644,6 +673,13 @@ export async function handleLocalApi<T>(url: string, options: RequestInit = {}):
         institutionId: inst.id,
         studentCode: nextCode++,
         name,
+        ...(typeof row.fatherName === 'string' && row.fatherName.trim()
+          ? { fatherName: row.fatherName.trim() }
+          : {}),
+        ...(typeof row.dob === 'string' && row.dob.trim() ? { dob: row.dob.trim() } : {}),
+        ...(typeof row.session === 'string' && row.session.trim()
+          ? { session: row.session.trim() }
+          : {}),
         className,
         section,
         roll,
@@ -666,6 +702,9 @@ export async function handleLocalApi<T>(url: string, options: RequestInit = {}):
     const stu = db.students.find((s) => s.id === id && s.institutionId === inst.id);
     if (!stu) throwApiError('শিক্ষার্থী পাওয়া যায়নি।', 404);
     if (typeof body.name === 'string' && body.name.trim()) stu.name = body.name.trim();
+    if (typeof body.fatherName === 'string') stu.fatherName = body.fatherName.trim() || undefined;
+    if (typeof body.dob === 'string') stu.dob = body.dob.trim() || undefined;
+    if (typeof body.session === 'string') stu.session = body.session.trim() || undefined;
     if (typeof body.className === 'string' && body.className.trim()) stu.className = body.className.trim();
     if (typeof body.section === 'string' && body.section.trim()) stu.section = body.section.trim();
     if (typeof body.roll === 'string' || typeof body.roll === 'number') stu.roll = String(body.roll).trim();

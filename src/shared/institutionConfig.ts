@@ -79,6 +79,11 @@ export interface InstitutionPublic {
   eiin: string;
   mobile: string;
   logoDataUrl?: string;
+  motto?: string;
+  email?: string;
+  website?: string;
+  academicSession?: string;
+  principalSignatureDataUrl?: string;
   lateCutoffTime: string; // "HH:MM" 24-hour format, e.g., "08:30"
   voiceEnabled: boolean;
   createdAt: string;
@@ -89,6 +94,9 @@ export interface StudentRecord {
   institutionId: string;
   studentCode: number; // e.g., 101, 102, 107
   name: string;
+  fatherName?: string;
+  dob?: string;
+  session?: string;
   className: string;
   section: string;
   roll: string;
@@ -97,6 +105,16 @@ export interface StudentRecord {
   avatarVariant: 'boy' | 'girl';
   qrPayload: string;
   createdAt: string;
+}
+
+export function formatUniqueStudentId(
+  student: Pick<StudentRecord, 'studentCode' | 'session'>,
+  institution?: Pick<InstitutionPublic, 'academicSession'>
+): string {
+  const sessionSrc = (student.session || institution?.academicSession || '').trim();
+  const yearMatch = sessionSrc.match(/\d{4}/);
+  const yearPrefix = yearMatch ? yearMatch[0] : String(new Date().getFullYear());
+  return `${yearPrefix}${String(student.studentCode).padStart(4, '0')}`;
 }
 
 export interface AttendanceRecord {

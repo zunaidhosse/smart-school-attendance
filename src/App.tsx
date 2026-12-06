@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
-  Camera,
   ClipboardList,
   CreditCard,
   GraduationCap,
@@ -12,14 +11,14 @@ import {
   X,
 } from 'lucide-react';
 import { AuthView } from './components/AuthView';
-import { FaceRecognitionTab } from './components/FaceRecognitionTab';
 import { BangladeshFlag, HeritageBanner } from './components/HeritageVisuals';
 import { IdCardsTab } from './components/IdCardsTab';
 import { MonthlyReportTab } from './components/MonthlyReportTab';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallBanner';
-import { QrScannerTab } from './components/QrScannerTab';
+import { QuickSettingsModal } from './components/QuickSettingsModal';
 import { RollCallTab } from './components/RollCallTab';
 import { SettingsTab } from './components/SettingsTab';
+import { SmartScanTab } from './components/SmartScanTab';
 import { StudentsTab } from './components/StudentsTab';
 import { TodayAttendanceTab } from './components/TodayAttendanceTab';
 import { apiFetch, setAuthToken } from './lib/api';
@@ -33,8 +32,7 @@ import {
 
 type TabId =
   | 'today'
-  | 'scan'
-  | 'face'
+  | 'smart-scan'
   | 'students'
   | 'rollcall'
   | 'report'
@@ -58,6 +56,29 @@ export default function App() {
   const [students, setStudents] = useState<StudentRecord[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [voiceBanner, setVoiceBanner] = useState<string | null>(null);
+  const [quickSettingsOpen, setQuickSettingsOpen] = useState(false);
+  const [bottomSettingsPhase, setBottomSettingsPhase] = useState<'visible' | 'fading' | 'hidden'>(
+    'visible'
+  );
+
+  useEffect(() => {
+    if (checkingSession || !institution) return;
+    if (bottomSettingsPhase === 'hidden') return;
+
+    if (bottomSettingsPhase === 'fading') {
+      const fadeTimer = setTimeout(() => {
+        setBottomSettingsPhase('hidden');
+      }, 500);
+      return () => clearTimeout(fadeTimer);
+    }
+
+    if (quickSettingsOpen) return;
+
+    const countdownTimer = setTimeout(() => {
+      setBottomSettingsPhase('fading');
+    }, 5000);
+    return () => clearTimeout(countdownTimer);
+  }, [checkingSession, institution, bottomSettingsPhase, quickSettingsOpen]);
 
   const handleSpeak = useCallback(
     (text: string) => {
@@ -143,8 +164,11 @@ export default function App() {
 
   const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode }> = [
     { id: 'today', label: 'আজকের হাজিরা', icon: <ClipboardList className="w-4 h-4 shrink-0" /> },
-    { id: 'scan', label: 'স্ক্যান', icon: <Camera className="w-4 h-4 shrink-0" /> },
-    { id: 'face', label: 'মুখ চেনা', icon: <ScanFace className="w-4 h-4 shrink-0" /> },
+    {
+      id: 'smart-scan',
+      label: 'স্ক্যান ও মুখ চেনা',
+      icon: <ScanFace className="w-4 h-4 shrink-0" />,
+    },
     { id: 'students', label: 'শিক্ষার্থী', icon: <GraduationCap className="w-4 h-4 shrink-0" /> },
     { id: 'rollcall', label: 'রোল কল', icon: <Hand className="w-4 h-4 shrink-0" /> },
     { id: 'report', label: 'মাসিক রিপোর্ট', icon: <BarChart3 className="w-4 h-4 shrink-0" /> },
@@ -154,8 +178,7 @@ export default function App() {
 
   const mobileQuickTabs: Array<{ id: TabId; label: string; icon: React.ReactNode }> = [
     { id: 'today', label: 'হাজিরা', icon: <ClipboardList className="w-5 h-5" /> },
-    { id: 'scan', label: 'স্ক্যান', icon: <Camera className="w-5 h-5" /> },
-    { id: 'face', label: 'মুখ চেনা', icon: <ScanFace className="w-5 h-5" /> },
+    { id: 'smart-scan', label: 'স্ক্যান ও মুখ', icon: <ScanFace className="w-5 h-5" /> },
     { id: 'rollcall', label: 'রোল কল', icon: <Hand className="w-5 h-5" /> },
     { id: 'cards', label: 'কার্ড', icon: <CreditCard className="w-5 h-5" /> },
   ];
@@ -277,18 +300,8 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'scan' && (
-            <QrScannerTab
-              institution={institution}
-              students={students}
-              todayDate={selectedDate}
-              onRefresh={() => loadWorkspaceData(selectedDate)}
-              onSpeak={handleSpeak}
-            />
-          )}
-
-          {activeTab === 'face' && (
-            <FaceRecognitionTab
+          {activeTab === 'smart-scan' && (
+            <SmartScanTab
               institution={institution}
               students={students}
               todayDate={selectedDate}
@@ -340,8 +353,52 @@ export default function App() {
         </main>
       </div>
 
-      {/* Mobile Bottom Thumb-Zone Quick Nav (strictly <= 15% mobile height) */}
-      <div className="no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200 grid grid-cols-5 h-15">
+      {/* Desktop/Tablet Bottom-Left Settings Button (Auto-hides after 5s per session) */}
+      {bottomSettingsPhase !== 'hidden' && (
+        <button
+          type="button"
+          onClick={() => {
+            setBottomSettingsPhase('visible');
+            setQuickSettingsOpen(true);
+          }}
+          aria-label="সেটিংস খুলুন"
+          className={`no-print hidden md:inline-flex fixed bottom-5 left-5 z-40 min-h-[46px] px-4 py-2.5 rounded-full bg-[#006A4E] hover:bg-[#00553E] text-white text-sm font-semibold items-center gap-2 shadow-lg border border-white/20 cursor-pointer transition-all duration-500 ease-out ${
+            bottomSettingsPhase === 'fading'
+              ? 'opacity-0 pointer-events-none'
+              : 'opacity-100'
+          }`}
+        >
+          <Settings className="w-4 h-4 shrink-0" />
+          <span>সেটিংস</span>
+        </button>
+      )}
+
+      {/* Mobile Bottom Thumb-Zone Quick Nav (Leftmost Settings auto-hides after 5s per session) */}
+      <div
+        className={`no-print md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-stone-200 grid h-15 ${
+          bottomSettingsPhase === 'hidden' ? 'grid-cols-4' : 'grid-cols-5'
+        }`}
+      >
+        {bottomSettingsPhase !== 'hidden' && (
+          <button
+            type="button"
+            onClick={() => {
+              setBottomSettingsPhase('visible');
+              setQuickSettingsOpen(true);
+            }}
+            className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold cursor-pointer transition-all duration-500 ease-out ${
+              bottomSettingsPhase === 'fading'
+                ? 'opacity-0 pointer-events-none'
+                : 'opacity-100'
+            } ${
+              quickSettingsOpen || activeTab === 'settings' ? 'text-[#006A4E]' : 'text-[#57605B]'
+            }`}
+          >
+            <Settings className="w-5 h-5" />
+            <span className="truncate max-w-full px-1">সেটিংস</span>
+          </button>
+        )}
+
         {mobileQuickTabs.map((item) => {
           const active = activeTab === item.id;
           return (
@@ -359,6 +416,14 @@ export default function App() {
           );
         })}
       </div>
+
+      <QuickSettingsModal
+        open={quickSettingsOpen}
+        institution={institution}
+        onClose={() => setQuickSettingsOpen(false)}
+        onUpdated={(updated) => setInstitution(updated)}
+        onOpenFullSettings={() => setActiveTab('settings')}
+      />
       <OfflineIndicator />
     </div>
   );

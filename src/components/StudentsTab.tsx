@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Camera, Download, FileSpreadsheet, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { Camera, Download, Edit3, FileSpreadsheet, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import { resizeImageFileToDataUrl } from '../lib/imageUtils';
 import {
@@ -26,6 +26,9 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({
   const classes = typeCfg.classes;
 
   const [name, setName] = useState('');
+  const [fatherName, setFatherName] = useState('');
+  const [dob, setDob] = useState('');
+  const [session, setSession] = useState(institution.academicSession || '2025 – 2026');
   const [className, setClassName] = useState(classes[0] || '৬ষ্ঠ');
   const [section, setSection] = useState(getSectionsForClass(institution.type, classes[0] || '৬ষ্ঠ')[0] || 'সাধারণ');
   const [roll, setRoll] = useState('');
@@ -39,6 +42,15 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [updatingPhotoId, setUpdatingPhotoId] = useState<string | null>(null);
+
+  const [editingStudent, setEditingStudent] = useState<StudentRecord | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editFatherName, setEditFatherName] = useState('');
+  const [editDob, setEditDob] = useState('');
+  const [editSession, setEditSession] = useState('');
+  const [editRoll, setEditRoll] = useState('');
+  const [editMobile, setEditMobile] = useState('');
+  const [editSaving, setEditSaving] = useState(false);
 
   const [showBulk, setShowBulk] = useState(false);
   const [bulkText, setBulkText] = useState('');
@@ -79,6 +91,9 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({
         method: 'POST',
         body: JSON.stringify({
           name,
+          fatherName: fatherName.trim() || undefined,
+          dob: dob.trim() || undefined,
+          session: session.trim() || undefined,
           className,
           section,
           roll,
@@ -88,6 +103,8 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({
         }),
       });
       setName('');
+      setFatherName('');
+      setDob('');
       setRoll('');
       setGuardianMobile('');
       setPhotoDataUrl(undefined);
@@ -97,6 +114,42 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({
       setError(err instanceof Error ? err.message : 'শিক্ষার্থী যোগ করা যায়নি।');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const openEditModal = (stu: StudentRecord) => {
+    setEditingStudent(stu);
+    setEditName(stu.name);
+    setEditFatherName(stu.fatherName || '');
+    setEditDob(stu.dob || '');
+    setEditSession(stu.session || institution.academicSession || '2025 – 2026');
+    setEditRoll(stu.roll);
+    setEditMobile(stu.guardianMobile);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStudent) return;
+    setEditSaving(true);
+    setError(null);
+    try {
+      await apiFetch(`/api/students/${editingStudent.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: editName.trim(),
+          fatherName: editFatherName.trim(),
+          dob: editDob.trim(),
+          session: editSession.trim(),
+          roll: editRoll.trim(),
+          guardianMobile: editMobile.trim(),
+        }),
+      });
+      setEditingStudent(null);
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'তথ্য হালনাগাদ করা যায়নি।');
+    } finally {
+      setEditSaving(false);
     }
   };
 
@@ -139,17 +192,20 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({
       roll: string;
       guardianMobile: string;
       avatarVariant: 'boy' | 'girl';
+      fatherName?: string;
+      dob?: string;
+      session?: string;
     }> = [];
     for (const line of lines) {
       const cols = line.split(/[,\t]+/).map((c) => c.trim());
       if (cols.length < 2) continue;
       // Skip CSV header row
       if (cols[0] === 'নাম' || cols[0].toLowerCase() === 'name') continue;
-      const [bName, bClass, bSection, bRoll, bMobile, bGender] =
+      const [bName, bClass, bSection, bRoll, bMobile, bGender, bFather, bDob, bSession] =
         cols.length === 2
-          ? [cols[0], className, section, cols[1], '01700000000', 'boy']
+          ? [cols[0], className, section, cols[1], '01700000000', 'boy', '', '', '']
           : cols.length === 3
-          ? [cols[0], cols[1], section, cols[2], '01700000000', 'boy']
+          ? [cols[0], cols[1], section, cols[2], '01700000000', 'boy', '', '', '']
           : [
               cols[0],
               cols[1] || className,
@@ -157,6 +213,9 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({
               cols[3] || '1',
               cols[4] || '01700000000',
               cols[5] || 'boy',
+              cols[6] || '',
+              cols[7] || '',
+              cols[8] || '',
             ];
       if (!bName || !bRoll) continue;
       results.push({
@@ -166,6 +225,9 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({
         roll: bRoll,
         guardianMobile: bMobile,
         avatarVariant: bGender === 'ছাত্রী' || bGender === 'girl' ? 'girl' : 'boy',
+        ...(bFather ? { fatherName: bFather } : {}),
+        ...(bDob ? { dob: bDob } : {}),
+        ...(bSession ? { session: bSession } : {}),
       });
     }
     return results;
@@ -352,6 +414,50 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({
         </div>
 
         <div className="space-y-1.5">
+          <label htmlFor="stu-father" className="block text-sm font-medium text-[#4B5550]">
+            পিতার নাম (আইডি কার্ডের জন্য)
+          </label>
+          <input
+            id="stu-father"
+            type="text"
+            value={fatherName}
+            onChange={(e) => setFatherName(e.target.value)}
+            placeholder="যেমন: মোঃ আব্দুল করিম"
+            className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F7F3E8] border border-stone-200/80 text-[#1C2420] focus:outline-none focus:ring-2 focus:ring-[#006A4E]/30"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <label htmlFor="stu-dob" className="block text-sm font-medium text-[#4B5550]">
+              জন্মতারিখ
+            </label>
+            <input
+              id="stu-dob"
+              type="text"
+              value={dob}
+              onChange={(e) => setDob(e.target.value)}
+              placeholder="15-05-2010"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#F7F3E8] border border-stone-200/80 text-[#1C2420] font-mono text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-[#006A4E]/30"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="stu-session" className="block text-sm font-medium text-[#4B5550]">
+              শিক্ষাবর্ষ
+            </label>
+            <input
+              id="stu-session"
+              type="text"
+              value={session}
+              onChange={(e) => setSession(e.target.value)}
+              placeholder="2025 – 2026"
+              className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-[#F7F3E8] border border-stone-200/80 text-[#1C2420] font-mono text-sm tabular-nums focus:outline-none focus:ring-2 focus:ring-[#006A4E]/30"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
           <label className="block text-sm font-medium text-[#4B5550]">
             শিক্ষার্থীর ছবি (ঐচ্ছিক)
           </label>
@@ -509,7 +615,16 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(stu)}
+                    className="min-h-[38px] px-3 py-1.5 rounded-full border border-stone-200 bg-white hover:bg-[#FAF7F0] text-xs font-semibold text-[#1C2420] flex items-center gap-1 cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5 text-[#006A4E]" />
+                    <span>তথ্য</span>
+                  </button>
+
                   <label className="min-h-[38px] px-3 py-1.5 rounded-full border border-stone-200 bg-white hover:bg-stone-50 text-xs font-semibold text-[#1C2420] flex items-center gap-1.5 cursor-pointer">
                     <Camera className="w-3.5 h-3.5 text-[#006A4E]" />
                     <span>{updatingPhotoId === stu.id ? '...' : 'ছবি'}</span>
@@ -558,6 +673,118 @@ export const StudentsTab: React.FC<StudentsTabProps> = ({
           )}
         </div>
       </div>
+
+      {/* Edit Student Details Modal */}
+      {editingStudent && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setEditingStudent(null)}
+        >
+          <form
+            onSubmit={handleSaveEdit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-white rounded-2xl border border-stone-200 p-5 space-y-3.5 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-lg font-bold text-[#1C2420]">
+                শিক্ষার্থীর তথ্য হালনাগাদ
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingStudent(null)}
+                aria-label="বন্ধ করুন"
+                className="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-[#4B5550]">শিক্ষার্থীর নাম</label>
+              <input
+                type="text"
+                required
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full min-h-[42px] px-3 py-1.5 rounded-xl bg-[#F7F3E8] border border-stone-200 text-sm"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="block text-xs font-medium text-[#4B5550]">পিতার নাম</label>
+              <input
+                type="text"
+                value={editFatherName}
+                onChange={(e) => setEditFatherName(e.target.value)}
+                placeholder="যেমন: মোঃ আব্দুল করিম"
+                className="w-full min-h-[42px] px-3 py-1.5 rounded-xl bg-[#F7F3E8] border border-stone-200 text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-[#4B5550]">রোল নম্বর</label>
+                <input
+                  type="text"
+                  required
+                  value={editRoll}
+                  onChange={(e) => setEditRoll(e.target.value)}
+                  className="w-full min-h-[42px] px-3 py-1.5 rounded-xl bg-[#F7F3E8] border border-stone-200 font-mono text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-[#4B5550]">জন্মতারিখ</label>
+                <input
+                  type="text"
+                  value={editDob}
+                  onChange={(e) => setEditDob(e.target.value)}
+                  placeholder="15-05-2010"
+                  className="w-full min-h-[42px] px-3 py-1.5 rounded-xl bg-[#F7F3E8] border border-stone-200 font-mono text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-[#4B5550]">শিক্ষাবর্ষ</label>
+                <input
+                  type="text"
+                  value={editSession}
+                  onChange={(e) => setEditSession(e.target.value)}
+                  placeholder="2025 – 2026"
+                  className="w-full min-h-[42px] px-3 py-1.5 rounded-xl bg-[#F7F3E8] border border-stone-200 font-mono text-sm"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-medium text-[#4B5550]">অভিভাবকের মোবাইল</label>
+                <input
+                  type="tel"
+                  value={editMobile}
+                  onChange={(e) => setEditMobile(e.target.value)}
+                  className="w-full min-h-[42px] px-3 py-1.5 rounded-xl bg-[#F7F3E8] border border-stone-200 font-mono text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingStudent(null)}
+                className="min-h-[40px] px-4 py-1.5 rounded-full border border-stone-200 text-xs font-semibold text-[#4B5550] cursor-pointer"
+              >
+                বাতিল
+              </button>
+              <button
+                type="submit"
+                disabled={editSaving}
+                className="min-h-[40px] px-5 py-1.5 rounded-full bg-[#006A4E] hover:bg-[#00553E] text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {editSaving ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করুন'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };
