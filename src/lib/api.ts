@@ -1,3 +1,5 @@
+import { handleLocalApi } from './localFallbackApi';
+
 let authToken: string | null = null;
 
 export function setAuthToken(token: string | null): void {
@@ -8,7 +10,19 @@ export function getAuthToken(): string | null {
   return authToken;
 }
 
+function isStaticHost(): boolean {
+  if (import.meta.env.VITE_STATIC_MODE === 'true') return true;
+  if (typeof window !== 'undefined' && window.location.hostname.endsWith('.github.io')) {
+    return true;
+  }
+  return false;
+}
+
 export async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+  if (isStaticHost()) {
+    return handleLocalApi<T>(url, options);
+  }
+
   const headers = new Headers(options.headers || {});
   headers.set('X-Requested-With', 'HajiraAI');
   if (options.body && !headers.has('Content-Type')) {
