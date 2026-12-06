@@ -1,0 +1,6 @@
+{
+  "name": "হাজিরা এআই — স্মার্ট হাজিরা",
+  "description": "স্কুল, কলেজ ও মাদ্রাসার জন্য কিউআর কোড, মুখ চেনা, বাংলা ভয়েস ও আইডি কার্ডসহ স্মার্ট হাজিরা ব্যবস্থা।",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

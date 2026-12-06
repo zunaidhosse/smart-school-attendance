@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="108" fill="#006A4E" />
+  <circle cx="256" cy="242" r="134" fill="#F42A41" />
+  <!-- Minimal QR / Attendance Check Badge -->
+  <rect x="160" y="168" width="60" height="60" rx="10" fill="none" stroke="#FFFFFF" stroke-width="18" />
+  <rect x="180" y="188" width="20" height="20" rx="4" fill="#FFFFFF" />
+  <rect x="292" y="168" width="60" height="60" rx="10" fill="none" stroke="#FFFFFF" stroke-width="18" />
+  <rect x="312" y="188" width="20" height="20" rx="4" fill="#FFFFFF" />
+  <rect x="160" y="284" width="60" height="60" rx="10" fill="none" stroke="#FFFFFF" stroke-width="18" />
+  <rect x="180" y="304" width="20" height="20" rx="4" fill="#FFFFFF" />
+  <!-- Crisp Checkmark Bottom-Right -->
+  <path d="M276 318 L302 344 L356 286" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
